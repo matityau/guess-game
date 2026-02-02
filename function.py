@@ -1,5 +1,6 @@
 import random
-import datetime
+import csv
+from datetime import datetime
 
 number = random.randint(1, 501)
 counter = 0
@@ -29,7 +30,7 @@ def save_best(best):
 best = load_best()
 if best is not None:
     print(best ,":שיא לנצח")
-# :אחרי הניצחון ... #
+
 if best is None or counter < best:
   print(save_best(counter))
 
@@ -61,5 +62,27 @@ with open("people.csv", "r", newline="", encoding="utf-8") as f:
      r = csv.DictReader(f)
      for row in r:
         print(row["name"], row["city"])
+
+FIELDS = ["timestamp", "secret", "count", "last_guess", "last_answer"]
+
+def save_status(path, secret, count, last_guess, last_answer):
+     with open(path, "w", newline="", encoding="utf-8") as f:
+         w = csv.DictWriter(f, fieldnames=FIELDS)
+         w.writeheader()
+         w.writerow({
+             "timestamp": datetime.now().isoformat(timespec="seconds"),
+             "secret": secret,
+             "count": count,
+             "last_guess": last_guess,
+             "last_answer": last_answer
+             })
+def load_status(path):
+     try:
+         with open(path, "r", newline="", encoding="utf-8") as f:
+            r = csv.DictReader(f)
+            rows = list(r)
+            return rows[0] if rows else None
+     except FileNotFoundError:
+        return None
 
 
