@@ -1,89 +1,121 @@
-import tkinter as tk
-from tkinter import messagebox
+import customtkinter as ctk
 import random
 import json
 from pathlib import Path
-import customtkinter
+
+# הגדרות עיצוב כלליות
+ctk.set_appearance_mode("dark")  # מצב כהה
+ctk.set_default_color_theme("blue")
 
 
-class GuessGame:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("משחק הניחושים הגדול")
-        self.root.geometry("400x350")
-        self.root.configure(bg="#f0f0f0")
+class ModernGuessGame(ctk.CTk):
+    def __init__(self):
+        super().__init__()
 
-        # לוגיקת המשחק
+        self.title("משחק הניחושים - גרסת ה-Pro")
+        self.geometry("500x600")
+        self.grid_columnconfigure(0, weight=1)
+
+        # לוגיקה
         self.secret_number = random.randint(1, 500)
         self.counter = 0
         self.lb_path = Path("leaderboard.json")
 
-        # אלמנטים גרפיים
         self.create_widgets()
+        self.update_leaderboard_display()
 
     def create_widgets(self):
         # כותרת
-        tk.Label(self.root, text="נחשו מספר בין 1 ל-500", font=("Arial", 16, "bold"), bg="#f0f0f0").pack(pady=20)
+        self.label = ctk.CTkLabel(self, text="נחש מספר בין 1 ל-500", font=("Arial", 24, "bold"))
+        self.label.grid(row=0, column=0, pady=20)
 
         # תיבת קלט
-        self.entry = tk.Entry(self.root, font=("Arial", 14), justify="center")
-        self.entry.pack(pady=10)
-        self.entry.bind('<Return>', lambda e: self.check_guess())  # מאפשר ללחוץ Enter
+        self.entry = ctk.CTkEntry(self, placeholder_text="הכנס ניחוש...", width=200, height=40, font=("Arial", 16))
+        self.entry.grid(row=1, column=0, pady=10)
+        self.entry.bind("<Return>", lambda e: self.check_guess())
 
         # כפתור בדיקה
-        self.check_button = tk.Button(self.root, text="בדוק ניחוש", command=self.check_guess,
-                                      bg="#4CAF50", fg="white", font=("Arial", 12, "bold"), width=15)
-        self.check_button.pack(pady=10)
+        self.btn_check = ctk.CTkButton(self, text="בדוק ניחוש", command=self.check_guess, font=("Arial", 16, "bold"))
+        self.btn_check.grid(row=2, column=0, pady=10)
 
         # הודעת משוב
-        self.feedback = tk.Label(self.root, text="בהצלחה!", font=("Arial", 12), bg="#f0f0f0")
-        self.feedback.pack(pady=20)
+        self.feedback = ctk.CTkLabel(self, text="מוכן להתחיל?", font=("Arial", 16), text_color="gray")
+        self.feedback.grid(row=3, column=0, pady=15)
 
-        # תצוגת ניסיונות
-        self.attempts_label = tk.Label(self.root, text="ניסיונות: 0", font=("Arial", 10), bg="#f0f0f0")
-        self.attempts_label.pack(side="bottom", pady=10)
+        # --- אזור טבלת שיאים ---
+        self.lb_frame = ctk.CTkScrollableFrame(self, label_text="לוח תוצאות", width=350, height=200)
+        self.lb_frame.grid(row=4, column=0, pady=20, padx=20)
 
     def check_guess(self):
         try:
             guess = int(self.entry.get())
             self.counter += 1
-            self.attempts_label.config(text=f"ניסיונות: {self.counter}")
 
             if guess == self.secret_number:
-                self.feedback.config(text="כל הכבוד! ניצחת!", fg="green")
-                self.save_score()
-                messagebox.showinfo("ניצחון!", f"ניחשת נכון ב-{self.counter} ניסיונות!")
-                self.reset_game()
+                self.handle_win()
             elif guess < self.secret_number:
-                self.feedback.config(text="נמוך מדי! נסה שוב 👇", fg="blue")
+                self.feedback.configure(text=f"נמוך מדי! (ניסיון {self.counter})", text_color="#3498db")
             else:
-                self.feedback.config(text="גבוה מדי! נסה שוב 👆", fg="red")
+                self.feedback.configure(text=f"גבוה מדי! (ניסיון {self.counter})", text_color="#e74c3c")
 
-            self.entry.delete(0, tk.END)  # ניקוי התיבה
+            self.entry.delete(0, 'end')
         except ValueError:
-            messagebox.showwarning("שגיאה", "אנא הכנס מספר בלבד")
+            self.feedback.configure(text="נא להזין מספר בלבד!", text_color="orange")
 
-    def save_score(self):
-        # טעינה ושמירה של שיא (פשטנו את זה לקובץ JSON אחד)
-        data = {"top_score": float('inf')}
-        if self.lb_path.exists():
-            with open(self.lb_path, "r") as f:
-                data = json.load(f)
+    def handle_win(self):
+        self.feedback.configure(text=f"בול! {self.secret_number} ב-{self.counter} ניסיונות!", text_color="#2ecc71")
+        # דיאלוג לקבלת שם המנצח
+        dialog = ctk.CTkInputDialog(text="איזה מלך! הכנס שם ללוח השיאים:", title="ניצחון!")
+        player_name = dialog.get_input() or "שחקן אנונימי"
 
-        if self.counter < data.get("top_score", float('inf')):
-            data["top_score"] = self.counter
-            with open(self.lb_path, "w") as f:
-                json.dump(data, f)
+        self.save_to_lb(player_name, self.counter)
+        self.update_leaderboard_display()
+        self.reset_game()
+
+    def save_to_lb(self, name, score):
+        lb = []
+        try:
+            if self.lb_path.exists():
+                content = self.lb_path.read_text(encoding="utf-8")
+                if content:  # בדיקה שהקובץ לא ריק
+                    lb = json.loads(content)
+                    # אם בטעות נשמר שם משהו שהוא לא רשימה, נאפס אותה
+                    if not isinstance(lb, list):
+                        lb = []
+        except (json.JSONDecodeError, Exception):
+            lb = []
+
+        # הוספת התוצאה החדשה כמילון
+        lb.append({"name": name, "score": score})
+
+        # מיון (מהנמוך לגבוה) ושמירה של ה-10 הטובים ביותר
+        lb = sorted(lb, key=lambda x: x.get("score", 999))[:10]
+
+        with open(self.lb_path, "w", encoding="utf-8") as f:
+            json.dump(lb, f, indent=4, ensure_ascii=False)
+    def update_leaderboard_display(self):
+        for widget in self.lb_frame.winfo_children():
+            widget.destroy()
+
+        if not self.lb_path.exists():
+            return
+
+        try:
+            lb = json.loads(self.lb_path.read_text(encoding="utf-8"))
+            for i, entry in enumerate(lb):
+                # בדיקה ש-entry הוא אכן מילון ושמכיל את המפתחות הנכונים
+                if isinstance(entry, dict) and "name" in entry and "score" in entry:
+                    color = "#f1c40f" if i == 0 else "white"
+                    txt = f"#{i+1} | {entry['name']} - {entry['score']} ניסיונות"
+                    ctk.CTkLabel(self.lb_frame, text=txt, text_color=color).pack(pady=2, anchor="w")
+        except Exception as e:
+            print(f"Error loading leaderboard: {e}")
 
     def reset_game(self):
         self.secret_number = random.randint(1, 500)
         self.counter = 0
-        self.attempts_label.config(text="ניסיונות: 0")
-        self.feedback.config(text="משחק חדש התחיל!", fg="black")
 
 
-# הרצת האפליקציה
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = GuessGame(root)
-    root.mainloop()
+    app = ModernGuessGame()
+    app.mainloop()
